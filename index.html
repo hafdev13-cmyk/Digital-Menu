@@ -1,4 +1,3 @@
-<!-- ... existing code ... -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -8,12 +7,37 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     .hidden { display: none !important; }
-    body { background: #f5efe6; color: #1c1917; font-family: system-ui, sans-serif; }
+    body {
+      background: #f5efe6;
+      color: #1c1917;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .heading-font {
+      font-family: Georgia, "Times New Roman", serif;
+    }
+    .sheet-backdrop {
+      background: rgba(28, 25, 23, 0.55);
+      backdrop-filter: blur(4px);
+    }
   </style>
 </head>
-<body>
+<body class="min-h-screen antialiased">
 
-<div class="flex items-center gap-1.5 shrink-0">
+  <!-- ==================== HEADER ==================== -->
+  <header class="sticky top-0 z-30 bg-[#f5efe6]/90 backdrop-blur-md border-b border-stone-900/10">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 id="brandName" class="heading-font text-xl font-bold text-stone-900 truncate">il Piatto</h1>
+          <span id="syncBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-stone-200 text-stone-700">
+            <span id="syncDot" class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+            <span id="syncText">Connecting</span>
+          </span>
+        </div>
+        <p id="brandTagline" class="text-[11px] tracking-widest uppercase text-stone-500 truncate">A TASTE OF HOME</p>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0 text-xs">
         <!-- Customer-facing QR URLs hide Admin/Menu controls by default unless ?admin=1 or #admin is set -->
         <button id="btnClientView" type="button"
           class="hidden px-3 py-1.5 rounded-full font-semibold transition bg-stone-900 text-amber-50 shadow-sm">
@@ -30,6 +54,183 @@
       </div>
     </div>
   </header>
+
+  <!-- ==================== CUSTOMER MENU VIEW ==================== -->
+  <main id="clientView" class="max-w-3xl mx-auto px-4 py-6 space-y-6">
+    <!-- Category Home Grid -->
+    <section id="categorySection" class="space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="heading-font text-lg font-bold text-stone-900">Categories</h2>
+        <span id="categoryCount" class="text-xs text-stone-500"></span>
+      </div>
+      <div id="homeCategoriesGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+    </section>
+
+    <!-- Selected Category Items View -->
+    <section id="itemsSection" class="hidden space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <button id="backToCategoriesBtn" type="button"
+          class="px-3 py-1.5 rounded-full bg-white border border-stone-900/10 text-xs font-semibold text-stone-700 hover:bg-stone-50">
+          ← All Categories
+        </button>
+        <h2 id="activeCategoryTitle" class="heading-font text-lg font-bold text-stone-900 truncate"></h2>
+      </div>
+
+      <!-- Sub-category filter pills -->
+      <div id="subCategoryTabs" class="flex gap-2 overflow-x-auto pb-1"></div>
+
+      <!-- Menu Items List -->
+      <div id="menuItemsList" class="grid grid-cols-1 gap-3"></div>
+    </section>
+  </main>
+
+  <!-- ==================== ADMIN MANAGEMENT VIEW ==================== -->
+  <section id="adminView" class="hidden max-w-3xl mx-auto px-4 py-6 space-y-6">
+    <div class="bg-white rounded-3xl p-5 shadow-sm border border-stone-900/10 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="heading-font text-xl font-bold text-stone-900">Admin Dashboard</h2>
+        <p class="text-xs text-stone-500">Changes sync live to customer QR menus via Firestore.</p>
+      </div>
+      <button id="seedFirestoreBtn" type="button"
+        class="px-3.5 py-2 rounded-xl bg-amber-100 text-amber-900 text-xs font-semibold hover:bg-amber-200 transition">
+        Seed Sample Menu
+      </button>
+    </div>
+
+    <!-- Admin Tabs -->
+    <div class="flex gap-2 overflow-x-auto pb-1 text-xs font-semibold">
+      <button type="button" data-admin-tab="tabItems" class="admin-tab px-4 py-2 rounded-full bg-stone-900 text-amber-50">Items</button>
+      <button type="button" data-admin-tab="tabCategories" class="admin-tab px-4 py-2 rounded-full bg-white text-stone-700 border border-stone-200">Categories</button>
+      <button type="button" data-admin-tab="tabSubCategories" class="admin-tab px-4 py-2 rounded-full bg-white text-stone-700 border border-stone-200">Sub-categories</button>
+      <button type="button" data-admin-tab="tabSettings" class="admin-tab px-4 py-2 rounded-full bg-white text-stone-700 border border-stone-200">Settings</button>
+      <button type="button" data-admin-tab="tabQr" class="admin-tab px-4 py-2 rounded-full bg-white text-stone-700 border border-stone-200">QR Card</button>
+    </div>
+
+    <!-- Tab: Items -->
+    <div id="tabItems" class="admin-panel space-y-5">
+      <form id="itemForm" class="bg-white rounded-3xl p-5 shadow-sm border border-stone-900/10 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 id="itemFormTitle" class="heading-font font-bold text-stone-900">Add New Menu Item</h3>
+          <button id="cancelItemEdit" type="button" class="hidden text-xs text-stone-500 hover:text-stone-800">Cancel Edit</button>
+        </div>
+        <input id="editItemId" type="hidden" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <select id="itemCategory" required class="px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm bg-white"></select>
+          <select id="itemSubCategory" class="px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm bg-white"></select>
+        </div>
+        <input id="itemName" type="text" required placeholder="Dish name (e.g., Margherita Pizza)"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm" />
+        <textarea id="itemDesc" rows="2" placeholder="Short description"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm"></textarea>
+        <div class="grid grid-cols-3 gap-3">
+          <input id="itemPrice" type="number" step="0.01" required placeholder="Price"
+            class="px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm" />
+          <input id="itemKcal" type="number" placeholder="Kcal"
+            class="px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm" />
+          <input id="itemPrep" type="number" placeholder="Prep (min)"
+            class="px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm" />
+        </div>
+        <div class="flex flex-wrap items-center gap-4">
+          <select id="itemTag" class="px-3.5 py-2 rounded-xl border border-stone-200 text-sm bg-white">
+            <option value="">No Tag</option>
+            <option value="Popular">Popular</option>
+            <option value="Chef's Pick">Chef's Pick</option>
+            <option value="Vegan">Vegan</option>
+            <option value="Spicy">Spicy</option>
+          </select>
+          <label class="inline-flex items-center gap-2 text-sm text-stone-700">
+            <input id="itemSoldOut" type="checkbox" class="rounded border-stone-300" />
+            Sold Out
+          </label>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-stone-900 text-white text-sm font-semibold hover:bg-stone-800">
+          Save Menu Item
+        </button>
+      </form>
+      <div id="adminItemsList" class="space-y-2"></div>
+    </div>
+
+    <!-- Tab: Categories -->
+    <div id="tabCategories" class="admin-panel hidden space-y-5">
+      <form id="categoryForm" class="bg-white rounded-3xl p-5 shadow-sm border border-stone-900/10 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="heading-font font-bold text-stone-900">Category</h3>
+          <button id="cancelCatEdit" type="button" class="hidden text-xs text-stone-500 hover:text-stone-800">Cancel Edit</button>
+        </div>
+        <input id="editCatId" type="hidden" />
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input id="catName" type="text" required placeholder="Category name"
+            class="sm:col-span-2 px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm" />
+          <input id="catOrder" type="number" placeholder="Order (1, 2...)"
+            class="px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm" />
+        </div>
+        <input id="catSubtitle" type="text" placeholder="Short subtitle"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm" />
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-stone-900 text-white text-sm font-semibold hover:bg-stone-800">
+          Save Category
+        </button>
+      </form>
+      <div id="adminCategoriesList" class="space-y-2"></div>
+    </div>
+
+    <!-- Tab: Sub-categories -->
+    <div id="tabSubCategories" class="admin-panel hidden space-y-5">
+      <form id="subCategoryForm" class="bg-white rounded-3xl p-5 shadow-sm border border-stone-900/10 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="heading-font font-bold text-stone-900">Sub-category</h3>
+          <button id="cancelSubEdit" type="button" class="hidden text-xs text-stone-500 hover:text-stone-800">Cancel Edit</button>
+        </div>
+        <input id="editSubId" type="hidden" />
+        <select id="subCategoryParent" required class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm bg-white"></select>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input id="subName" type="text" required placeholder="Sub-category name"
+            class="sm:col-span-2 px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm" />
+          <input id="subOrder" type="number" placeholder="Order"
+            class="px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-stone-900 text-white text-sm font-semibold hover:bg-stone-800">
+          Save Sub-category
+        </button>
+      </form>
+      <div id="adminSubCategoriesList" class="space-y-2"></div>
+    </div>
+
+    <!-- Tab: Settings -->
+    <div id="tabSettings" class="admin-panel hidden">
+      <form id="settingsForm" class="bg-white rounded-3xl p-5 shadow-sm border border-stone-900/10 space-y-3">
+        <h3 class="heading-font font-bold text-stone-900">Cafe Settings</h3>
+        <input id="setCafeName" type="text" placeholder="Cafe Name"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm" />
+        <input id="setTagline" type="text" placeholder="Tagline"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm" />
+        <input id="setCurrency" type="text" placeholder="Currency symbol (e.g., ₺, $, ETB)"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm" />
+        <input id="setLiveUrl" type="url" placeholder="Public customer menu URL"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm" />
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-stone-900 text-white text-sm font-semibold hover:bg-stone-800">
+          Save Settings
+        </button>
+      </form>
+    </div>
+
+    <!-- Tab: QR Card -->
+    <div id="tabQr" class="admin-panel hidden">
+      <div class="bg-white rounded-3xl p-6 shadow-sm border border-stone-900/10 space-y-4 text-center">
+        <h3 class="heading-font text-lg font-bold text-stone-900">Table QR Code</h3>
+        <p class="text-xs text-stone-500">Use the clean customer link below (never include <code>?admin=1</code>).</p>
+        <input id="qrUrlInput" type="url"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm text-center" />
+        <button id="refreshQrBtn" type="button"
+          class="px-4 py-2 rounded-xl bg-stone-900 text-white text-xs font-semibold hover:bg-stone-800">
+          Generate QR
+        </button>
+        <div class="flex justify-center pt-2">
+          <img id="qrPreviewImg" alt="Menu QR Code" class="w-52 h-52 rounded-2xl border border-stone-200 p-2 bg-white" />
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- ==================== OWNER EMAIL/PASSWORD AUTH MODAL ==================== -->
   <div id="authModal" class="fixed inset-0 z-50 hidden sheet-backdrop flex items-center justify-center p-4">
     <form id="authForm" class="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl space-y-4">
@@ -87,19 +288,74 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
 
+    const CLEAN_URL = window.location.origin + window.location.pathname;
+
     const DEFAULT_SETTINGS = {
       cafeName: "il Piatto",
       tagline: "A TASTE OF HOME",
       currency: "₺",
-      liveUrl: window.location.href
+      liveUrl: CLEAN_URL
     };
-    const CACHE_KEY = "cafe_qr_3level_cache_v2";
 
+    const DEFAULT_CATEGORIES = [
+      { id: "breakfast", name: "Breakfast", subtitle: "Fresh morning plates", order: 1, image: "https://placehold.co/600x360/e8d7c3/1f1b18?text=Breakfast" },
+      { id: "mains", name: "Main Dishes", subtitle: "Handmade pasta & grill", order: 2, image: "https://placehold.co/600x360/dfd0bc/1f1b18?text=Main+Dishes" },
+      { id: "drinks", name: "Coffee & Drinks", subtitle: "Hot & iced espresso bar", order: 3, image: "https://placehold.co/600x360/d7c3aa/1f1b18?text=Drinks" }
+    ];
+
+    const DEFAULT_SUBCATEGORIES = [
+      { id: "eggs", categoryId: "breakfast", name: "Eggs & Toast", order: 1 },
+      { id: "pasta", categoryId: "mains", name: "Pasta", order: 1 },
+      { id: "espresso", categoryId: "drinks", name: "Espresso Bar", order: 1 }
+    ];
+
+    const DEFAULT_ITEMS = [
+      {
+        id: "avocado-toast",
+        categoryId: "breakfast",
+        subcategoryId: "eggs",
+        name: "Sourdough Avocado Toast",
+        description: "Poached egg, chili flakes, and lemon zest on toasted sourdough.",
+        price: 180,
+        kcal: 420,
+        prepTime: 10,
+        tag: "Popular",
+        soldOut: false,
+        image: "https://placehold.co/240x240/efe2d2/5c4b3b?text=Toast"
+      },
+      {
+        id: "truffle-pasta",
+        categoryId: "mains",
+        subcategoryId: "pasta",
+        name: "Creamy Mushroom Tagliatelle",
+        description: "Fresh pasta tossed in roasted garlic cream and parmesan.",
+        price: 290,
+        kcal: 610,
+        prepTime: 18,
+        tag: "Chef's Pick",
+        soldOut: false,
+        image: "https://placehold.co/240x240/efe2d2/5c4b3b?text=Pasta"
+      },
+      {
+        id: "iced-latte",
+        categoryId: "drinks",
+        subcategoryId: "espresso",
+        name: "Iced Vanilla Latte",
+        description: "Double-shot espresso poured over cold milk and house vanilla.",
+        price: 120,
+        kcal: 150,
+        prepTime: 4,
+        tag: "Popular",
+        soldOut: false,
+        image: "https://placehold.co/240x240/efe2d2/5c4b3b?text=Latte"
+      }
+    ];
+
+    const CACHE_KEY = "cafe_qr_3level_cache_v2";
     const urlParams = new URLSearchParams(window.location.search);
     const HAS_ADMIN_FLAG = urlParams.get("admin") === "1" || window.location.hash === "#admin";
 
     const state = {
-      lang: "en",
       selectedCategoryId: null,
       activeSubCategoryId: "all",
       adminFlag: HAS_ADMIN_FLAG,
@@ -112,6 +368,47 @@
       items: [...DEFAULT_ITEMS]
     };
 
+    let toastTimer = null;
+
+    function showToast(message, isError = false) {
+      const el = document.getElementById("toast");
+      el.textContent = message;
+      el.classList.remove("hidden", "bg-stone-900", "bg-rose-700");
+      el.classList.add(isError ? "bg-rose-700" : "bg-stone-900");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add("hidden"), 2800);
+    }
+
+    function setSyncStatus(isLive, label) {
+      const dot = document.getElementById("syncDot");
+      const text = document.getElementById("syncText");
+      dot.className = `w-1.5 h-1.5 rounded-full ${isLive ? "bg-emerald-500" : "bg-amber-500"}`;
+      text.textContent = label;
+    }
+
+    function loadCache() {
+      try {
+        const raw = localStorage.getItem(CACHE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed.settings) state.settings = { ...DEFAULT_SETTINGS, ...parsed.settings };
+        if (Array.isArray(parsed.categories) && parsed.categories.length) state.categories = parsed.categories;
+        if (Array.isArray(parsed.subcategories)) state.subcategories = parsed.subcategories;
+        if (Array.isArray(parsed.items) && parsed.items.length) state.items = parsed.items;
+      } catch (_) {}
+    }
+
+    function saveCache() {
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify({
+          settings: state.settings,
+          categories: state.categories,
+          subcategories: state.subcategories,
+          items: state.items
+        }));
+      } catch (_) {}
+    }
+
     function isAuthenticatedAdmin() {
       return Boolean(state.currentUser && state.currentUser.uid);
     }
@@ -119,9 +416,7 @@
     function requireAuthForWrite(actionLabel = "modify menu data") {
       if (!isAuthenticatedAdmin()) {
         showToast(`Sign in required to ${actionLabel}`, true);
-        if (state.adminFlag) {
-          openAuthModal();
-        }
+        if (state.adminFlag) openAuthModal();
         return false;
       }
       return true;
@@ -143,6 +438,261 @@
         document.getElementById("clientView").classList.remove("hidden");
       }
     }
+
+    function renderBrand() {
+      document.getElementById("brandName").textContent = state.settings.cafeName || "il Piatto";
+      document.getElementById("brandTagline").textContent = state.settings.tagline || "A TASTE OF HOME";
+      document.title = `${state.settings.cafeName || "il Piatto"} — Digital Menu`;
+    }
+
+    function renderHomeCategories() {
+      const grid = document.getElementById("homeCategoriesGrid");
+      const count = document.getElementById("categoryCount");
+      count.textContent = `${state.categories.length} sections`;
+      grid.innerHTML = state.categories
+        .map((c) => `
+          <button type="button" data-open-cat="${c.id}"
+            class="text-left bg-white rounded-3xl overflow-hidden shadow-sm border border-stone-900/10 hover:shadow-md transition">
+            <img src="${c.image || "https://placehold.co/600x360/e8d7c3/1f1b18?text=Menu"}" alt="${c.name}" class="w-full h-28 object-cover" />
+            <div class="p-3">
+              <h3 class="heading-font font-bold text-stone-900 text-sm">${c.name}</h3>
+              <p class="text-[11px] text-stone-500 truncate">${c.subtitle || ""}</p>
+            </div>
+          </button>
+        `)
+        .join("");
+
+      grid.querySelectorAll("[data-open-cat]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.selectedCategoryId = btn.dataset.openCat;
+          state.activeSubCategoryId = "all";
+          document.getElementById("categorySection").classList.add("hidden");
+          document.getElementById("itemsSection").classList.remove("hidden");
+          renderCategoryItems();
+        });
+      });
+    }
+
+    function renderCategoryItems() {
+      const cat = state.categories.find((c) => c.id === state.selectedCategoryId);
+      if (!cat) return;
+      document.getElementById("activeCategoryTitle").textContent = cat.name;
+
+      const subs = state.subcategories.filter((s) => s.categoryId === cat.id);
+      const tabWrap = document.getElementById("subCategoryTabs");
+      tabWrap.innerHTML = [
+        `<button type="button" data-sub="all" class="px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 ${state.activeSubCategoryId === "all" ? "bg-stone-900 text-amber-50" : "bg-white border border-stone-200 text-stone-700"}">All</button>`,
+        ...subs.map((s) => `<button type="button" data-sub="${s.id}" class="px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 ${state.activeSubCategoryId === s.id ? "bg-stone-900 text-amber-50" : "bg-white border border-stone-200 text-stone-700"}">${s.name}</button>`)
+      ].join("");
+
+      tabWrap.querySelectorAll("[data-sub]").forEach((b) => {
+        b.addEventListener("click", () => {
+          state.activeSubCategoryId = b.dataset.sub;
+          renderCategoryItems();
+        });
+      });
+
+      const list = document.getElementById("menuItemsList");
+      const items = state.items.filter((i) =>
+        i.categoryId === cat.id &&
+        (state.activeSubCategoryId === "all" || i.subcategoryId === state.activeSubCategoryId)
+      );
+
+      if (!items.length) {
+        list.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-stone-500">No items in this section yet.</div>`;
+        return;
+      }
+
+      const cur = state.settings.currency || "₺";
+      list.innerHTML = items.map((i) => `
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-stone-900/10 flex gap-3 ${i.soldOut ? "opacity-60" : ""}">
+          <img src="${i.image || "https://placehold.co/240x240/efe2d2/5c4b3b?text=Dish"}" alt="${i.name}" class="w-20 h-20 rounded-xl object-cover shrink-0" />
+          <div class="min-w-0 flex-1 flex flex-col justify-between">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <h4 class="heading-font font-bold text-stone-900 text-sm">${i.name}</h4>
+                <span class="font-bold text-sm text-stone-900 shrink-0">${cur}${Number(i.price || 0).toFixed(0)}</span>
+              </div>
+              <p class="text-xs text-stone-500 line-clamp-2 mt-0.5">${i.description || ""}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 mt-2 text-[10px] font-semibold">
+              ${i.tag ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">${i.tag}</span>` : ""}
+              ${i.soldOut ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">Sold Out</span>` : ""}
+              ${i.kcal ? `<span class="text-stone-400">${i.kcal} kcal</span>` : ""}
+              ${i.prepTime ? `<span class="text-stone-400">· ${i.prepTime} min</span>` : ""}
+            </div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function populateAdminSelects() {
+      const catOptions = state.categories.map((c) => `<option value="${c.id}">${c.name}</option>`).join("");
+      document.getElementById("itemCategory").innerHTML = catOptions;
+      document.getElementById("subCategoryParent").innerHTML = catOptions;
+
+      const selectedCat = document.getElementById("itemCategory").value;
+      const subOptions = state.subcategories
+        .filter((s) => !selectedCat || s.categoryId === selectedCat)
+        .map((s) => `<option value="${s.id}">${s.name}</option>`)
+        .join("");
+      document.getElementById("itemSubCategory").innerHTML = `<option value="">None</option>${subOptions}`;
+    }
+
+    function renderAdmin() {
+      populateAdminSelects();
+
+      // Categories list
+      document.getElementById("adminCategoriesList").innerHTML = state.categories.map((c) => `
+        <div class="bg-white rounded-2xl p-3 border border-stone-900/10 flex items-center justify-between gap-2">
+          <div>
+            <p class="font-bold text-sm text-stone-900">${c.name}</p>
+            <p class="text-[11px] text-stone-500">Order: ${c.order ?? 1}</p>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" data-del-cat="${c.id}" class="px-3 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-semibold">Delete</button>
+          </div>
+        </div>
+      `).join("");
+
+      // Sub-categories list
+      document.getElementById("adminSubCategoriesList").innerHTML = state.subcategories.map((s) => `
+        <div class="bg-white rounded-2xl p-3 border border-stone-900/10 flex items-center justify-between gap-2">
+          <div>
+            <p class="font-bold text-sm text-stone-900">${s.name}</p>
+            <p class="text-[11px] text-stone-500">Parent: ${s.categoryId}</p>
+          </div>
+          <button type="button" data-del-sub="${s.id}" class="px-3 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-semibold">Delete</button>
+        </div>
+      `).join("");
+
+      // Items list
+      const cur = state.settings.currency || "₺";
+      document.getElementById("adminItemsList").innerHTML = state.items.map((i) => `
+        <div class="bg-white rounded-2xl p-3 border border-stone-900/10 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="font-bold text-sm text-stone-900 truncate">${i.name} · ${cur}${Number(i.price || 0).toFixed(0)}</p>
+            <p class="text-[11px] text-stone-500">${i.soldOut ? "Sold Out" : "Available"}</p>
+          </div>
+          <div class="flex gap-2 shrink-0">
+            <button type="button" data-edit-item="${i.id}" class="px-3 py-1 rounded-lg bg-stone-100 text-stone-800 text-xs font-semibold">Edit</button>
+            <button type="button" data-del-item="${i.id}" class="px-3 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-semibold">Delete</button>
+          </div>
+        </div>
+      `).join("");
+
+      // Delete listeners
+      document.querySelectorAll("[data-del-cat]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          if (!requireAuthForWrite("delete categories")) return;
+          const id = b.dataset.delCat;
+          try {
+            await deleteDoc(doc(db, "menu_categories", id));
+            state.categories = state.categories.filter((x) => x.id !== id);
+            saveCache(); renderAll();
+            showToast("Deleted category");
+          } catch (err) {
+            showToast(err?.code === "permission-denied" ? "Firestore denied delete" : "Delete failed", true);
+          }
+        });
+      });
+
+      document.querySelectorAll("[data-del-sub]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          if (!requireAuthForWrite("delete sub-categories")) return;
+          const id = b.dataset.delSub;
+          try {
+            await deleteDoc(doc(db, "menu_subcategories", id));
+            state.subcategories = state.subcategories.filter((x) => x.id !== id);
+            saveCache(); renderAll();
+            showToast("Deleted sub-category");
+          } catch (err) {
+            showToast(err?.code === "permission-denied" ? "Firestore denied delete" : "Delete failed", true);
+          }
+        });
+      });
+
+      document.querySelectorAll("[data-del-item]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          if (!requireAuthForWrite("delete menu items")) return;
+          const id = b.dataset.delItem;
+          try {
+            await deleteDoc(doc(db, "menu_items", id));
+            state.items = state.items.filter((x) => x.id !== id);
+            saveCache(); renderAll();
+            showToast("Deleted item");
+          } catch (err) {
+            showToast(err?.code === "permission-denied" ? "Firestore denied delete" : "Delete failed", true);
+          }
+        });
+      });
+
+      document.querySelectorAll("[data-edit-item]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const item = state.items.find((x) => x.id === b.dataset.editItem);
+          if (!item) return;
+          document.getElementById("editItemId").value = item.id;
+          document.getElementById("itemCategory").value = item.categoryId || "";
+          populateAdminSelects();
+          document.getElementById("itemSubCategory").value = item.subcategoryId || "";
+          document.getElementById("itemName").value = item.name || "";
+          document.getElementById("itemDesc").value = item.description || "";
+          document.getElementById("itemPrice").value = item.price ?? "";
+          document.getElementById("itemKcal").value = item.kcal ?? "";
+          document.getElementById("itemPrep").value = item.prepTime ?? "";
+          document.getElementById("itemTag").value = item.tag || "";
+          document.getElementById("itemSoldOut").checked = Boolean(item.soldOut);
+          state.itemImage = item.image || "";
+          document.getElementById("itemFormTitle").textContent = "Edit Menu Item";
+          document.getElementById("cancelItemEdit").classList.remove("hidden");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      });
+    }
+
+    function renderAll() {
+      renderBrand();
+      renderHomeCategories();
+      if (state.selectedCategoryId) renderCategoryItems();
+      if (isAuthenticatedAdmin()) renderAdmin();
+    }
+
+    function syncSettingsForm() {
+      document.getElementById("setCafeName").value = state.settings.cafeName || "";
+      document.getElementById("setTagline").value = state.settings.tagline || "";
+      document.getElementById("setCurrency").value = state.settings.currency || "₺";
+      document.getElementById("setLiveUrl").value = state.settings.liveUrl || CLEAN_URL;
+    }
+
+    function generateQr() {
+      const url = (document.getElementById("qrUrlInput").value || state.settings.liveUrl || CLEAN_URL).trim();
+      document.getElementById("qrPreviewImg").src =
+        `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(url)}`;
+    }
+
+    function openAuthModal() {
+      if (!state.adminFlag && !isAuthenticatedAdmin()) return;
+      document.getElementById("authError").classList.add("hidden");
+      document.getElementById("authError").textContent = "";
+      document.getElementById("authPassword").value = "";
+      document.getElementById("authModal").classList.remove("hidden");
+    }
+
+    function openAdmin() {
+      if (!state.adminFlag && !isAuthenticatedAdmin()) return;
+      if (!isAuthenticatedAdmin()) {
+        openAuthModal();
+        return;
+      }
+      document.getElementById("clientView").classList.add("hidden");
+      document.getElementById("adminView").classList.remove("hidden");
+      document.getElementById("btnSignOutAdmin").classList.remove("hidden");
+      document.getElementById("qrUrlInput").value = state.settings.liveUrl || CLEAN_URL;
+      syncSettingsForm();
+      renderAdmin();
+      generateQr();
+    }
+
     function initFirestore() {
       loadCache();
       syncAdminChrome();
@@ -214,78 +764,28 @@
         document.getElementById("clientView").classList.remove("hidden");
       }
     });
-      document.querySelectorAll("[data-del-cat]").forEach((b) => {
-        b.addEventListener("click", async () => {
-          if (!requireAuthForWrite("delete categories")) return;
-          const id = b.dataset.delCat;
-          try {
-            await deleteDoc(doc(db, "menu_categories", id));
-            state.categories = state.categories.filter((x) => x.id !== id);
-            saveCache(); renderAll();
-            showToast("Deleted category");
-          } catch (err) {
-            showToast(err?.code === "permission-denied" ? "Firestore denied delete" : "Delete failed", true);
-          }
-        });
-      });
-      document.querySelectorAll("[data-del-sub]").forEach((b) => {
-        b.addEventListener("click", async () => {
-          if (!requireAuthForWrite("delete sub-categories")) return;
-          const id = b.dataset.delSub;
-          try {
-            await deleteDoc(doc(db, "menu_subcategories", id));
-            state.subcategories = state.subcategories.filter((x) => x.id !== id);
-            saveCache(); renderAll();
-            showToast("Deleted sub-category");
-          } catch (err) {
-            showToast(err?.code === "permission-denied" ? "Firestore denied delete" : "Delete failed", true);
-          }
-        });
-      });
-      document.querySelectorAll("[data-del-item]").forEach((b) => {
-        b.addEventListener("click", async () => {
-          if (!requireAuthForWrite("delete menu items")) return;
-          const id = b.dataset.delItem;
-          try {
-            await deleteDoc(doc(db, "menu_items", id));
-            state.items = state.items.filter((x) => x.id !== id);
-            saveCache(); renderAll();
-            showToast("Deleted item");
-          } catch (err) {
-            showToast(err?.code === "permission-denied" ? "Firestore denied delete" : "Delete failed", true);
-          }
-        });
-      });
-    
 
-    function syncSettingsForm() {
-      document.getElementById("setCafeName").value = state.settings.cafeName || "";
-      document.getElementById("setTagline").value = state.settings.tagline || "";
-      document.getElementById("setCurrency").value = state.settings.currency || "₺";
-      document.getElementById("setLiveUrl").value = state.settings.liveUrl || window.location.href;
-    }
-    function openAuthModal() {
-      if (!state.adminFlag && !isAuthenticatedAdmin()) return;
-      document.getElementById("authError").classList.add("hidden");
-      document.getElementById("authError").textContent = "";
-      document.getElementById("authPassword").value = "";
-      document.getElementById("authModal").classList.remove("hidden");
-    }
+    // Navigation & Admin Tabs
+    document.getElementById("backToCategoriesBtn").addEventListener("click", () => {
+      state.selectedCategoryId = null;
+      document.getElementById("itemsSection").classList.add("hidden");
+      document.getElementById("categorySection").classList.remove("hidden");
+    });
 
-    function openAdmin() {
-      if (!state.adminFlag && !isAuthenticatedAdmin()) return;
-      if (!isAuthenticatedAdmin()) {
-        openAuthModal();
-        return;
-      }
-      document.getElementById("clientView").classList.add("hidden");
-      document.getElementById("adminView").classList.remove("hidden");
-      document.getElementById("btnSignOutAdmin").classList.remove("hidden");
-      document.getElementById("qrUrlInput").value = state.settings.liveUrl || window.location.href;
-      syncSettingsForm();
-      renderAdmin();
-      generateQr();
-    }
+    document.querySelectorAll(".admin-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.adminTab;
+        document.querySelectorAll(".admin-panel").forEach((p) => p.classList.add("hidden"));
+        document.getElementById(target).classList.remove("hidden");
+        document.querySelectorAll(".admin-tab").forEach((b) => {
+          b.className = "admin-tab px-4 py-2 rounded-full bg-white text-stone-700 border border-stone-200";
+        });
+        btn.className = "admin-tab px-4 py-2 rounded-full bg-stone-900 text-amber-50";
+      });
+    });
+
+    document.getElementById("itemCategory").addEventListener("change", () => populateAdminSelects());
+    document.getElementById("refreshQrBtn").addEventListener("click", generateQr);
 
     document.getElementById("btnClientView").addEventListener("click", () => {
       document.getElementById("adminView").classList.add("hidden");
@@ -333,6 +833,15 @@
         btn.textContent = "Sign In to Admin";
       }
     });
+
+    document.getElementById("cancelItemEdit").addEventListener("click", () => {
+      document.getElementById("itemForm").reset();
+      document.getElementById("editItemId").value = "";
+      state.itemImage = "";
+      document.getElementById("itemFormTitle").textContent = "Add New Menu Item";
+      document.getElementById("cancelItemEdit").classList.add("hidden");
+    });
+
     document.getElementById("categoryForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!requireAuthForWrite("save categories")) return;
@@ -343,7 +852,7 @@
         name,
         subtitle: document.getElementById("catSubtitle").value.trim(),
         order: parseInt(document.getElementById("catOrder").value, 10) || 1,
-        image: state.catImage || `https://placehold.co/600x300/e8d7c3/1f1b18?text=${encodeURIComponent(name)}`
+        image: state.catImage || `https://placehold.co/600x360/e8d7c3/1f1b18?text=${encodeURIComponent(name)}`
       };
       try {
         await setDoc(doc(db, "menu_categories", id), cat, { merge: true });
@@ -358,6 +867,7 @@
         showToast(err?.code === "permission-denied" ? "Firestore denied write" : "Save failed", true);
       }
     });
+
     document.getElementById("subCategoryForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!requireAuthForWrite("save sub-categories")) return;
@@ -383,6 +893,7 @@
         showToast(err?.code === "permission-denied" ? "Firestore denied write" : "Save failed", true);
       }
     });
+
     document.getElementById("itemForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!requireAuthForWrite("save menu items")) return;
@@ -414,7 +925,6 @@
       }
     });
 
-    // Settings & Seed
     document.getElementById("settingsForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!requireAuthForWrite("update cafe settings")) return;
@@ -422,7 +932,7 @@
         cafeName: document.getElementById("setCafeName").value.trim() || "il Piatto",
         tagline: document.getElementById("setTagline").value.trim() || "A TASTE OF HOME",
         currency: document.getElementById("setCurrency").value.trim() || "₺",
-        liveUrl: document.getElementById("setLiveUrl").value.trim() || window.location.href
+        liveUrl: document.getElementById("setLiveUrl").value.trim() || CLEAN_URL
       };
       try {
         await setDoc(doc(db, "cafe_settings", "main"), nextSettings, { merge: true });
@@ -436,7 +946,7 @@
 
     document.getElementById("seedFirestoreBtn").addEventListener("click", async () => {
       if (!requireAuthForWrite("seed Firestore")) return;
-      const seedSettings = { ...DEFAULT_SETTINGS, liveUrl: window.location.href };
+      const seedSettings = { ...DEFAULT_SETTINGS, liveUrl: CLEAN_URL };
       try {
         const batch = writeBatch(db);
         batch.set(doc(db, "cafe_settings", "main"), seedSettings, { merge: true });
@@ -454,8 +964,8 @@
         showToast(err?.code === "permission-denied" ? "Firestore denied seed" : "Seed failed", true);
       }
     });
-        </script>
+
+    initFirestore();
+  </script>
 </body>
 </html>
-<!-- trigger deploy -->
-      <!-- deploy -->
