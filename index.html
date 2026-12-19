@@ -1,0 +1,452 @@
+<!-- ... existing code ... -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- Customer-facing QR URLs hide Admin/Menu controls by default unless ?admin=1 or #admin is set -->
+        <button id="btnClientView" type="button"
+          class="hidden px-3 py-1.5 rounded-full font-semibold transition bg-stone-900 text-amber-50 shadow-sm">
+          Menu
+        </button>
+        <button id="btnAdminView" type="button" hidden
+          class="hidden px-3 py-1.5 rounded-full font-semibold transition bg-white/85 text-stone-800 hover:bg-white border border-stone-900/10">
+          Admin
+        </button>
+        <button id="btnSignOutAdmin" type="button"
+          class="hidden px-2.5 py-1.5 rounded-full font-semibold transition bg-rose-100 text-rose-800 hover:bg-rose-200">
+          Sign Out
+        </button>
+      </div>
+    </div>
+  </header>
+<!-- ... existing code ... -->
+  <!-- ==================== OWNER EMAIL/PASSWORD AUTH MODAL ==================== -->
+  <div id="authModal" class="fixed inset-0 z-50 hidden sheet-backdrop flex items-center justify-center p-4">
+    <form id="authForm" class="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="heading-font text-lg font-bold text-stone-900">Owner Sign In</h3>
+        <button id="closeAuthBtn" type="button" class="text-stone-400 hover:text-stone-700 font-bold">✕</button>
+      </div>
+      <p class="text-xs text-stone-600">
+        Sign in with your Firebase Authentication email/password account for <span class="font-mono font-semibold">dagnar-9f870</span>.
+      </p>
+      <div class="space-y-2.5">
+        <input id="authEmail" type="email" autocomplete="username" required placeholder="owner@cafe.com"
+          class="w-full px-4 py-2.5 rounded-2xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-600" />
+        <input id="authPassword" type="password" autocomplete="current-password" required placeholder="Password"
+          class="w-full px-4 py-2.5 rounded-2xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-600" />
+      </div>
+      <p id="authError" class="hidden text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
+      <button id="authSubmitBtn" type="submit" class="w-full py-3 rounded-xl bg-stone-900 text-white text-sm font-semibold hover:bg-stone-800">
+        Sign In to Admin
+      </button>
+    </form>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-full bg-stone-900 text-white text-xs sm:text-sm font-medium shadow-xl"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import {
+      getAuth,
+      onAuthStateChanged,
+      signInWithEmailAndPassword,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      setDoc,
+      deleteDoc,
+      onSnapshot,
+      writeBatch
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBXnk6vmlQ0D27QGDTYqY_wpfbKBL7QWIY",
+      authDomain: "dagnar-9f870.firebaseapp.com",
+      projectId: "dagnar-9f870",
+      storageBucket: "dagnar-9f870.firebasestorage.app",
+      messagingSenderId: "1083159530283",
+      appId: "1:1083159530283:web:cef340a2c390a8fbc7d36e"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const DEFAULT_SETTINGS = {
+      cafeName: "il Piatto",
+      tagline: "A TASTE OF HOME",
+      currency: "₺",
+      liveUrl: window.location.href
+    };
+<!-- ... existing code ... -->
+    const CACHE_KEY = "cafe_qr_3level_cache_v2";
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const HAS_ADMIN_FLAG = urlParams.get("admin") === "1" || window.location.hash === "#admin";
+
+    const state = {
+      lang: "en",
+      selectedCategoryId: null,
+      activeSubCategoryId: "all",
+      adminFlag: HAS_ADMIN_FLAG,
+      currentUser: null,
+      catImage: "",
+      itemImage: "",
+      settings: { ...DEFAULT_SETTINGS },
+      categories: [...DEFAULT_CATEGORIES],
+      subcategories: [...DEFAULT_SUBCATEGORIES],
+      items: [...DEFAULT_ITEMS]
+    };
+
+    function isAuthenticatedAdmin() {
+      return Boolean(state.currentUser && state.currentUser.uid);
+    }
+
+    function requireAuthForWrite(actionLabel = "modify menu data") {
+      if (!isAuthenticatedAdmin()) {
+        showToast(`Sign in required to ${actionLabel}`, true);
+        if (state.adminFlag) {
+          openAuthModal();
+        }
+        return false;
+      }
+      return true;
+    }
+
+    function syncAdminChrome() {
+      const btnClient = document.getElementById("btnClientView");
+      const btnAdmin = document.getElementById("btnAdminView");
+      const btnSignOut = document.getElementById("btnSignOutAdmin");
+      const showAdminControls = state.adminFlag || isAuthenticatedAdmin();
+
+      btnClient.classList.toggle("hidden", !showAdminControls);
+      btnAdmin.hidden = !showAdminControls;
+      btnAdmin.classList.toggle("hidden", !showAdminControls);
+      btnSignOut.classList.toggle("hidden", !isAuthenticatedAdmin());
+
+      if (!showAdminControls) {
+        document.getElementById("adminView").classList.add("hidden");
+        document.getElementById("clientView").classList.remove("hidden");
+      }
+    }
+<!-- ... existing code ... -->
+    function initFirestore() {
+      loadCache();
+      syncAdminChrome();
+      renderAll();
+
+      onSnapshot(
+        doc(db, "cafe_settings", "main"),
+        (snap) => {
+          if (snap.exists()) {
+            state.settings = { ...DEFAULT_SETTINGS, ...snap.data() };
+            saveCache();
+            renderBrand();
+            syncSettingsForm();
+          }
+          setSyncStatus(true, "Firestore Live");
+        },
+        (err) => setSyncStatus(false, err?.code === "permission-denied" ? "Rules Restricted" : "Local Cache")
+      );
+
+      onSnapshot(
+        collection(db, "menu_categories"),
+        (snap) => {
+          if (!snap.empty) {
+            state.categories = snap.docs
+              .map((d) => ({ id: d.id, ...d.data() }))
+              .sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+            saveCache();
+            renderAll();
+          }
+        },
+        (err) => showToast(err?.code === "permission-denied" ? "Categories read denied" : "Categories offline", true)
+      );
+
+      onSnapshot(
+        collection(db, "menu_subcategories"),
+        (snap) => {
+          if (!snap.empty) {
+            state.subcategories = snap.docs
+              .map((d) => ({ id: d.id, ...d.data() }))
+              .sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+            saveCache();
+            renderAll();
+          }
+        },
+        (err) => showToast(err?.code === "permission-denied" ? "Sub-categories read denied" : "Sub-categories offline", true)
+      );
+
+      onSnapshot(
+        collection(db, "menu_items"),
+        (snap) => {
+          if (!snap.empty) {
+            state.items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            saveCache();
+            renderAll();
+          }
+          setSyncStatus(true, "Firestore Live");
+        },
+        (err) => setSyncStatus(false, err?.code === "permission-denied" ? "Items Read Denied" : "Local Cache Mode")
+      );
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      state.currentUser = user || null;
+      syncAdminChrome();
+      if (state.currentUser && state.adminFlag) {
+        document.getElementById("authModal").classList.add("hidden");
+      } else if (!state.currentUser) {
+        document.getElementById("adminView").classList.add("hidden");
+        document.getElementById("clientView").classList.remove("hidden");
+      }
+    });
+<!-- ... existing code ... -->
+      document.querySelectorAll("[data-del-cat]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          if (!requireAuthForWrite("delete categories")) return;
+          const id = b.dataset.delCat;
+          try {
+            await deleteDoc(doc(db, "menu_categories", id));
+            state.categories = state.categories.filter((x) => x.id !== id);
+            saveCache(); renderAll();
+            showToast("Deleted category");
+          } catch (err) {
+            showToast(err?.code === "permission-denied" ? "Firestore denied delete" : "Delete failed", true);
+          }
+        });
+      });
+<!-- ... existing code ... -->
+      document.querySelectorAll("[data-del-sub]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          if (!requireAuthForWrite("delete sub-categories")) return;
+          const id = b.dataset.delSub;
+          try {
+            await deleteDoc(doc(db, "menu_subcategories", id));
+            state.subcategories = state.subcategories.filter((x) => x.id !== id);
+            saveCache(); renderAll();
+            showToast("Deleted sub-category");
+          } catch (err) {
+            showToast(err?.code === "permission-denied" ? "Firestore denied delete" : "Delete failed", true);
+          }
+        });
+      });
+<!-- ... existing code ... -->
+      document.querySelectorAll("[data-del-item]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          if (!requireAuthForWrite("delete menu items")) return;
+          const id = b.dataset.delItem;
+          try {
+            await deleteDoc(doc(db, "menu_items", id));
+            state.items = state.items.filter((x) => x.id !== id);
+            saveCache(); renderAll();
+            showToast("Deleted item");
+          } catch (err) {
+            showToast(err?.code === "permission-denied" ? "Firestore denied delete" : "Delete failed", true);
+          }
+        });
+      });
+    
+
+    function syncSettingsForm() {
+      document.getElementById("setCafeName").value = state.settings.cafeName || "";
+      document.getElementById("setTagline").value = state.settings.tagline || "";
+      document.getElementById("setCurrency").value = state.settings.currency || "₺";
+      document.getElementById("setLiveUrl").value = state.settings.liveUrl || window.location.href;
+    }
+<!-- ... existing code ... -->
+    function openAuthModal() {
+      if (!state.adminFlag && !isAuthenticatedAdmin()) return;
+      document.getElementById("authError").classList.add("hidden");
+      document.getElementById("authError").textContent = "";
+      document.getElementById("authPassword").value = "";
+      document.getElementById("authModal").classList.remove("hidden");
+    }
+
+    function openAdmin() {
+      if (!state.adminFlag && !isAuthenticatedAdmin()) return;
+      if (!isAuthenticatedAdmin()) {
+        openAuthModal();
+        return;
+      }
+      document.getElementById("clientView").classList.add("hidden");
+      document.getElementById("adminView").classList.remove("hidden");
+      document.getElementById("btnSignOutAdmin").classList.remove("hidden");
+      document.getElementById("qrUrlInput").value = state.settings.liveUrl || window.location.href;
+      syncSettingsForm();
+      renderAdmin();
+      generateQr();
+    }
+
+    document.getElementById("btnClientView").addEventListener("click", () => {
+      document.getElementById("adminView").classList.add("hidden");
+      document.getElementById("clientView").classList.remove("hidden");
+      renderHomeCategories();
+    });
+    document.getElementById("btnAdminView").addEventListener("click", () => {
+      if (!state.adminFlag && !isAuthenticatedAdmin()) return;
+      if (isAuthenticatedAdmin()) return openAdmin();
+      openAuthModal();
+    });
+    document.getElementById("btnSignOutAdmin").addEventListener("click", async () => {
+      try {
+        await signOut(auth);
+        state.currentUser = null;
+        syncAdminChrome();
+        showToast("Signed out of Admin");
+      } catch (err) {
+        showToast(err?.message || "Sign out failed", true);
+      }
+    });
+    document.getElementById("closeAuthBtn").addEventListener("click", () => document.getElementById("authModal").classList.add("hidden"));
+    document.getElementById("authForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!state.adminFlag) return;
+      const email = document.getElementById("authEmail").value.trim();
+      const password = document.getElementById("authPassword").value;
+      const errEl = document.getElementById("authError");
+      const btn = document.getElementById("authSubmitBtn");
+      errEl.classList.add("hidden");
+      btn.disabled = true;
+      btn.textContent = "Signing in…";
+      try {
+        const cred = await signInWithEmailAndPassword(auth, email, password);
+        state.currentUser = cred.user;
+        document.getElementById("authModal").classList.add("hidden");
+        syncAdminChrome();
+        openAdmin();
+        showToast("Signed in to Admin");
+      } catch (err) {
+        errEl.textContent = err?.message || "Authentication failed";
+        errEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Sign In to Admin";
+      }
+    });
+<!-- ... existing code ... -->
+    document.getElementById("categoryForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!requireAuthForWrite("save categories")) return;
+      const name = document.getElementById("catName").value.trim();
+      const id = document.getElementById("editCatId").value || name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + Date.now().toString().slice(-3);
+      const cat = {
+        id,
+        name,
+        subtitle: document.getElementById("catSubtitle").value.trim(),
+        order: parseInt(document.getElementById("catOrder").value, 10) || 1,
+        image: state.catImage || `https://placehold.co/600x300/e8d7c3/1f1b18?text=${encodeURIComponent(name)}`
+      };
+      try {
+        await setDoc(doc(db, "menu_categories", id), cat, { merge: true });
+        const idx = state.categories.findIndex((x) => x.id === id);
+        if (idx >= 0) state.categories[idx] = cat; else state.categories.push(cat);
+        state.categories.sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+        saveCache(); renderAll();
+        e.target.reset(); document.getElementById("editCatId").value = ""; state.catImage = "";
+        document.getElementById("cancelCatEdit").classList.add("hidden");
+        showToast("Category saved to Firestore");
+      } catch (err) {
+        showToast(err?.code === "permission-denied" ? "Firestore denied write" : "Save failed", true);
+      }
+    });
+<!-- ... existing code ... -->
+    document.getElementById("subCategoryForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!requireAuthForWrite("save sub-categories")) return;
+      const categoryId = document.getElementById("subCategoryParent").value;
+      const name = document.getElementById("subName").value.trim();
+      const id = document.getElementById("editSubId").value || name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + Date.now().toString().slice(-3);
+      const sub = {
+        id,
+        categoryId,
+        name,
+        order: parseInt(document.getElementById("subOrder").value, 10) || 1
+      };
+      try {
+        await setDoc(doc(db, "menu_subcategories", id), sub, { merge: true });
+        const idx = state.subcategories.findIndex((x) => x.id === id);
+        if (idx >= 0) state.subcategories[idx] = sub; else state.subcategories.push(sub);
+        state.subcategories.sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+        saveCache(); renderAll();
+        e.target.reset(); document.getElementById("editSubId").value = "";
+        document.getElementById("cancelSubEdit").classList.add("hidden");
+        showToast("Sub-category saved");
+      } catch (err) {
+        showToast(err?.code === "permission-denied" ? "Firestore denied write" : "Save failed", true);
+      }
+    });
+<!-- ... existing code ... -->
+    document.getElementById("itemForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!requireAuthForWrite("save menu items")) return;
+      const id = document.getElementById("editItemId").value || `item-${Date.now()}`;
+      const item = {
+        id,
+        categoryId: document.getElementById("itemCategory").value,
+        subcategoryId: document.getElementById("itemSubCategory").value,
+        name: document.getElementById("itemName").value.trim(),
+        description: document.getElementById("itemDesc").value.trim(),
+        price: parseFloat(document.getElementById("itemPrice").value) || 0,
+        kcal: parseInt(document.getElementById("itemKcal").value, 10) || 0,
+        prepTime: parseInt(document.getElementById("itemPrep").value, 10) || 0,
+        tag: document.getElementById("itemTag").value,
+        soldOut: document.getElementById("itemSoldOut").checked,
+        image: state.itemImage || "https://placehold.co/240x240/efe2d2/5c4b3b?text=Dish"
+      };
+      try {
+        await setDoc(doc(db, "menu_items", id), item, { merge: true });
+        const idx = state.items.findIndex((x) => x.id === id);
+        if (idx >= 0) state.items[idx] = item; else state.items.unshift(item);
+        saveCache(); renderAll();
+        e.target.reset(); document.getElementById("editItemId").value = ""; state.itemImage = "";
+        document.getElementById("itemFormTitle").textContent = "Add New Menu Item";
+        document.getElementById("cancelItemEdit").classList.add("hidden");
+        showToast("Item saved to Firestore");
+      } catch (err) {
+        showToast(err?.code === "permission-denied" ? "Firestore denied write" : "Save failed", true);
+      }
+    });
+
+    // Settings & Seed
+    document.getElementById("settingsForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!requireAuthForWrite("update cafe settings")) return;
+      const nextSettings = {
+        cafeName: document.getElementById("setCafeName").value.trim() || "il Piatto",
+        tagline: document.getElementById("setTagline").value.trim() || "A TASTE OF HOME",
+        currency: document.getElementById("setCurrency").value.trim() || "₺",
+        liveUrl: document.getElementById("setLiveUrl").value.trim() || window.location.href
+      };
+      try {
+        await setDoc(doc(db, "cafe_settings", "main"), nextSettings, { merge: true });
+        state.settings = nextSettings;
+        saveCache(); renderAll(); generateQr();
+        showToast("Settings saved");
+      } catch (err) {
+        showToast(err?.code === "permission-denied" ? "Firestore denied write" : "Save failed", true);
+      }
+    });
+
+    document.getElementById("seedFirestoreBtn").addEventListener("click", async () => {
+      if (!requireAuthForWrite("seed Firestore")) return;
+      const seedSettings = { ...DEFAULT_SETTINGS, liveUrl: window.location.href };
+      try {
+        const batch = writeBatch(db);
+        batch.set(doc(db, "cafe_settings", "main"), seedSettings, { merge: true });
+        DEFAULT_CATEGORIES.forEach((c) => batch.set(doc(db, "menu_categories", c.id), c));
+        DEFAULT_SUBCATEGORIES.forEach((s) => batch.set(doc(db, "menu_subcategories", s.id), s));
+        DEFAULT_ITEMS.forEach((i) => batch.set(doc(db, "menu_items", i.id), i));
+        await batch.commit();
+        state.settings = seedSettings;
+        state.categories = [...DEFAULT_CATEGORIES];
+        state.subcategories = [...DEFAULT_SUBCATEGORIES];
+        state.items = [...DEFAULT_ITEMS];
+        saveCache(); renderAll();
+        showToast("Seeded 3-level menu to Firestore");
+      } catch (err) {
+        showToast(err?.code === "permission-denied" ? "Firestore denied seed" : "Seed failed", true);
+      }
+    });
