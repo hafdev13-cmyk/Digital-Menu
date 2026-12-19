@@ -1,5 +1,19 @@
 <!-- ... existing code ... -->
-      <div class="flex items-center gap-1.5 shrink-0">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>il Piatto — Digital Menu</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .hidden { display: none !important; }
+    body { background: #f5efe6; color: #1c1917; font-family: system-ui, sans-serif; }
+  </style>
+</head>
+<body>
+
+<div class="flex items-center gap-1.5 shrink-0">
         <!-- Customer-facing QR URLs hide Admin/Menu controls by default unless ?admin=1 or #admin is set -->
         <button id="btnClientView" type="button"
           class="hidden px-3 py-1.5 rounded-full font-semibold transition bg-stone-900 text-amber-50 shadow-sm">
@@ -16,7 +30,6 @@
       </div>
     </div>
   </header>
-<!-- ... existing code ... -->
   <!-- ==================== OWNER EMAIL/PASSWORD AUTH MODAL ==================== -->
   <div id="authModal" class="fixed inset-0 z-50 hidden sheet-backdrop flex items-center justify-center p-4">
     <form id="authForm" class="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl space-y-4">
@@ -80,7 +93,6 @@
       currency: "₺",
       liveUrl: window.location.href
     };
-<!-- ... existing code ... -->
     const CACHE_KEY = "cafe_qr_3level_cache_v2";
 
     const urlParams = new URLSearchParams(window.location.search);
@@ -131,7 +143,6 @@
         document.getElementById("clientView").classList.remove("hidden");
       }
     }
-<!-- ... existing code ... -->
     function initFirestore() {
       loadCache();
       syncAdminChrome();
@@ -203,7 +214,6 @@
         document.getElementById("clientView").classList.remove("hidden");
       }
     });
-<!-- ... existing code ... -->
       document.querySelectorAll("[data-del-cat]").forEach((b) => {
         b.addEventListener("click", async () => {
           if (!requireAuthForWrite("delete categories")) return;
@@ -218,7 +228,6 @@
           }
         });
       });
-<!-- ... existing code ... -->
       document.querySelectorAll("[data-del-sub]").forEach((b) => {
         b.addEventListener("click", async () => {
           if (!requireAuthForWrite("delete sub-categories")) return;
@@ -233,7 +242,6 @@
           }
         });
       });
-<!-- ... existing code ... -->
       document.querySelectorAll("[data-del-item]").forEach((b) => {
         b.addEventListener("click", async () => {
           if (!requireAuthForWrite("delete menu items")) return;
@@ -256,7 +264,6 @@
       document.getElementById("setCurrency").value = state.settings.currency || "₺";
       document.getElementById("setLiveUrl").value = state.settings.liveUrl || window.location.href;
     }
-<!-- ... existing code ... -->
     function openAuthModal() {
       if (!state.adminFlag && !isAuthenticatedAdmin()) return;
       document.getElementById("authError").classList.add("hidden");
@@ -326,7 +333,6 @@
         btn.textContent = "Sign In to Admin";
       }
     });
-<!-- ... existing code ... -->
     document.getElementById("categoryForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!requireAuthForWrite("save categories")) return;
@@ -352,7 +358,6 @@
         showToast(err?.code === "permission-denied" ? "Firestore denied write" : "Save failed", true);
       }
     });
-<!-- ... existing code ... -->
     document.getElementById("subCategoryForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!requireAuthForWrite("save sub-categories")) return;
@@ -378,7 +383,6 @@
         showToast(err?.code === "permission-denied" ? "Firestore denied write" : "Save failed", true);
       }
     });
-<!-- ... existing code ... -->
     document.getElementById("itemForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!requireAuthForWrite("save menu items")) return;
@@ -450,5 +454,8 @@
         showToast(err?.code === "permission-denied" ? "Firestore denied seed" : "Seed failed", true);
       }
     });
+        </script>
+</body>
+</html>
 <!-- trigger deploy -->
       <!-- deploy -->
